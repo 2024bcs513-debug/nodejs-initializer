@@ -1,6 +1,11 @@
 const express = require("express");
 const router = express.Router();
-const { getEntities, addEntityName, updateEntityName, deleteEntityName } = require("../controllers/entityControllers");
+const {
+  getEntities,
+  addEntityName,
+  updateEntityName,
+  deleteEntityName,
+} = require("./controller");
 
 router.get("/", getEntities);
 router.post("/", addEntityName);

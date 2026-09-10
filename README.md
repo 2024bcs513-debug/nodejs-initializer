@@ -2,6 +2,8 @@
 
 A Node.js + Express REST API for entity management. Provides CRUD operations for entities with MySQL persistence.
 
+Organized as a **modular monolith**: shared infrastructure under `src/shared/`, feature modules under `src/modules/`, each exposing a router.
+
 
 ## Tech Stack
 
@@ -21,21 +23,28 @@ A Node.js + Express REST API for entity management. Provides CRUD operations for
 ## Project Structure
 
 ```
-MEF.Backend/
-├── config/
-│   └── config.js          # MySQL connection pool (host, user, password, database)
-├── controllers/
-│   └── entityControllers.js   # Business logic: get, add, update, delete entities
+nodejs-initializer/
 ├── database/
-│   └── db.sql             # Schema and seed data for entity_db
-├── middleware/
-│   └── authMiddleware.js  # JWT verification (expects 'token' header)
-├── routes/
-│   └── entitiesRoute.js   # API route definitions for /entities
-├── app.js                 # Express app setup, middleware, route mounting
+│   └── db.sql                 # Schema and seed data for entity_db
+├── src/
+│   ├── shared/
+│   │   ├── config.js          # MySQL connection pool
+│   │   └── middleware/
+│   │       └── authMiddleware.js  # JWT verification
+│   ├── modules/
+│   │   └── entities/
+│   │       ├── repository.js  # Raw SQL / data access
+│   │       ├── service.js     # Business logic
+│   │       ├── controller.js  # HTTP request/response
+│   │       ├── routes.js      # Route definitions
+│   │       └── index.js       # Public API: { router }
+│   └── app.js                 # Express setup, mounts module routers
+├── app.js                     # Entry point → requires ./src/app
 ├── package.json
-└── .env                   # Environment variables (create from template below)
+└── .env                       # Environment variables (create from template below)
 ```
+
+Each module owns its own layers (repository → service → controller → routes) and exports a router from `index.js`. The app mounts those routers; shared concerns (config, auth) live in `src/shared/`.
 
 ---
 
@@ -49,7 +58,6 @@ MEF.Backend/
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/ICEP-DEV/MEF.Backend
 git clone https://github.com/ICEP-DEV/MEF.Backend
 cd MEF.Backend
 npm install
@@ -81,7 +89,7 @@ JWT_SECRET=your_super_secret_jwt_key
 CORS_ORIGIN=http://localhost:3000
 ```
 
-> **Note:** The current `config/config.js` uses hardcoded values. For production, update it to read from `process.env` (e.g. `process.env.DB_HOST`, `process.env.DB_PASS`).
+> **Note:** The current `src/shared/config.js` uses hardcoded values. For production, update it to read from `process.env` (e.g. `process.env.DB_HOST`, `process.env.DB_PASS`).
 
 ### 4. Run the server
 
@@ -196,7 +204,7 @@ VITE_API_URL=http://localhost:5000
 The frontend provides `entitiesApi` in `src/lib/api.js`. Example usage:
 
 ```javascript
-import { entitiesApi } from '../lib';
+import { entitiesApi } from '../lib'
 
 // GET all entities
 const { data } = await entitiesApi.getAll();
@@ -213,7 +221,7 @@ await entitiesApi.delete(1);
 
 ### 3. CORS
 
-Ensure the backend allows the frontend origin. By default, `app.use(cors())` allows all origins in development. For production, configure CORS with your frontend URL (e.g. `http://localhost:5173` for Vite dev).
+Ensure the backend allows the frontend origin. By default, `app.use(cors())` allows all origins in development. For production, configure CORS with your frontend URL (e.g. `http://localhost:5173` for Vite).
 
 ---
 
@@ -245,15 +253,15 @@ try {
 
 ## Authentication
 
-The project includes `authMiddleware.js` for JWT-based authentication. It expects:
+The project includes `src/shared/middleware/authMiddleware.js` for JWT-based authentication. It expects:
 
 - **Header:** `token: Bearer <jwt_token>`
 - **Secret:** Configured in `authMiddleware.js` (move to `.env` for production)
 
-The entity routes currently do **not** use this middleware, so the API is open. To protect routes, add the middleware in `routes/entitiesRoute.js`:
+The entity routes currently do **not** use this middleware, so the API is open. To protect routes, add the middleware in `src/modules/entities/routes.js`:
 
 ```javascript
-const { authMiddleware } = require("../middleware/authMiddleware");
+const { authMiddleware } = require("../../shared/middleware/authMiddleware");
 
 router.get("/", authMiddleware, getEntities);
 router.post("/", authMiddleware, addEntityName);
@@ -275,7 +283,7 @@ router.post("/", authMiddleware, addEntityName);
 
 | Issue | Solution |
 |-------|----------|
-| **Connection refused / ECONNREFUSED** | Ensure MySQL is running and `config/config.js` credentials match your setup. |
+| **Connection refused / ECONNREFUSED** | Ensure MySQL is running and `src/shared/config.js` credentials match your setup. |
 | **Table doesn't exist** | Run `database/db.sql` to create the schema. |
 | **CORS errors from frontend** | Verify `CORS_ORIGIN` in `.env` matches your frontend URL (e.g. `http://localhost:5173` for Vite). |
 | **Port already in use** | Change `PORT` in `.env` or stop the process using port 5000. |
@@ -286,5 +294,5 @@ router.post("/", authMiddleware, addEntityName);
 
 - Do **not** commit `.env` or credentials to version control.
 - Use strong, unique values for `JWT_SECRET` in production.
-- Replace hardcoded database credentials in `config/config.js` with environment variables.
+- Replace hardcoded database credentials in `src/shared/config.js` with environment variables.
 - Consider adding request validation (e.g. `express-validator`) for POST/PUT bodies.
